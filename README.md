@@ -94,32 +94,27 @@ When migrating existing instructions:
 
 ## Task Records
 
-Tracked work that needs planning or resumable state uses:
+Work that continues across sessions uses a short task record:
 
 ```text
 .ai/artifacts/tasks/01_task-slug.md
 ```
 
+A task record has a status (`Active` or `Done`), a goal, a plan checklist, dated notes, and verification results. Agents plan in the chat by default. They create a task record only when the user requests one or when the work is likely to continue in another session.
+
 Task records must be ignored by Git. They support continuity for agents sharing the same workspace, but they are not an audit log and do not travel to another clone. Put durable architecture, product, security, and operational decisions in tracked repository documentation.
 
-Small, low-risk, single-session implementation does not require a task record. See [Workflow](guidelines/workflow.md) and [Tasks](guidelines/tasks.md) for triggers and the complete contract.
+See [Workflow](guidelines/workflow.md) and [Tasks](guidelines/tasks.md) for the triggers and the format.
 
-## Migrating From Separate Plans And Progress
+## Earlier Task Record Format
 
-1. Match each legacy plan to its progress record when both exist.
-2. Create one stable task containing the plan baseline and execution history, preserving the plan sequence as the task sequence.
-3. If no plan sequence is available, preserve the progress sequence instead.
-4. Mark unavailable source plans as reconstructed; do not invent missing requirements.
-5. Validate the converted records.
-6. Remove the legacy `.ai/artifacts/plans/` and `.ai/artifacts/progress/` files.
-7. Keep `.ai/artifacts/tasks/` ignored.
-8. Apply the source-formatting rules in [Task Records](guidelines/tasks.md) to the converted files.
+Earlier task records have a locked Plan, a Progress section, and Plan amendments. These records stay valid. Agents convert an earlier-format record to the short format only when they resume the work or when the user requests a conversion.
 
 ## Review Checks
 
 - Run `git diff --check` for tracked documentation changes.
 - Confirm changed relative links resolve.
-- When creating or updating a task, review its filename, metadata, required sections, locked Plan state, and Progress consistency.
+- When creating or updating a task, review its filename, status, sections, and checklist state.
 
 ## Commit Conventions
 

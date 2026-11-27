@@ -17,8 +17,8 @@ Before creating, changing, or reviewing agent instructions or workflow guideline
 | Guideline | Authority |
 |-----------|-----------|
 | [Communication Style](guidelines/communication-style.md) | Writing style, response structure, plans, procedures, technical instructions, and user-facing error messages. |
-| [Workflow](guidelines/workflow.md) | Request classification, execution gates, verification, approval, and handoff. |
-| [Tasks](guidelines/tasks.md) | Task-record triggers, schema, static Plan contract, mutable Progress contract, and lifecycle. |
+| [Workflow](guidelines/workflow.md) | Request types, planning, execution gates, verification, approval, and handoff. |
+| [Tasks](guidelines/tasks.md) | Task-record triggers, format, and update rules. |
 | [Interviewing](guidelines/interviewing.md) | Inspect-first discovery, decision-relevant questions, assumptions, and issue prioritization. |
 | [Commit Guidelines](guidelines/commits.md) | Commit authorization, staging discipline, and message structure. |
 | [Progressive Disclosure](guidelines/progressive-disclosure.md) | Instruction ownership, placement, overrides, promotion, pruning, and review. |
