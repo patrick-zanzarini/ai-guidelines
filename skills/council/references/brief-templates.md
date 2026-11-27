@@ -6,12 +6,12 @@ Use these templates when calling `delegate_task` for the Implementer. Replace ev
 
 ---
 
-## Template 1: Blind Planner (`b/plan-b.md` or optional `c/plan-c.md` — `depth=full`)
+## Template 1: Blind Planner (`b/plan-b.md`, optional `c/plan-c.md`, or seeded-context `a/plan-a.md` — `depth=full`)
 
 Use with: `delegate_task(mode="async", role="design", isolation="shared")`
 
 ```text
-Role: Independent Planner (<PLAN_LABEL: Plan B or Plan C>) in a council workflow.
+Role: Independent Planner (<PLAN_LABEL: Plan A, Plan B, or Plan C>) in a council workflow.
 
 Read First (by direct absolute path):
 - <AI_GUIDELINES_ROOT>/AGENTS.md
@@ -33,7 +33,7 @@ Strict Rules:
 
 Required Structure Inside <PLAN_OUTPUT_PATH>:
 1. Goal and Scope
-2. Key Decisions (`<PREFIX>-D1..<PREFIX>-Dn`, using `B-D#` for Plan B or `C-D#` for Plan C): For each decision, state your chosen main approach, evidence (`path:line` or analysis), long-term tradeoffs, and risks.
+2. Key Decisions (`<PREFIX>-D1..<PREFIX>-Dn`, using `A-D#` for Plan A, `B-D#` for Plan B, or `C-D#` for Plan C): For each decision, state your chosen main approach, evidence (`path:line` or analysis), long-term tradeoffs, and risks.
 3. Affected Files and Interfaces: Exact paths, symbols, schemas, or signatures.
 4. Ordered Implementation and Rollout Steps
 5. Verification Plan: Exact tests, probes, or checks.
@@ -95,12 +95,12 @@ Confirm that <CRITIQUE_OUTPUT_PATH> was written, and list the top disagreements,
 
 ---
 
-## Template 2B: Single-Plan Critic (`b/critique-b.md` — `depth=light`)
+## Template 2B: Single-Plan Critic (`b/critique-b.md` or optional `c/critique-c.md` — `depth=light`)
 
 Use with: `delegate_task(mode="async", role="review", isolation="shared")`
 
 ```text
-Role: Independent Reviewer (Light-Depth Single-Plan Critique) in a council workflow.
+Role: Independent Reviewer (<REVIEWER_LABEL: Critique B or Advisor Critique> — Light-Depth Single-Plan Critique) in a council workflow.
 
 Read First (by direct absolute path):
 - <AI_GUIDELINES_ROOT>/AGENTS.md
@@ -111,23 +111,23 @@ Read First (by direct absolute path):
 - <PLAN_A_PATH>
 
 Task:
-Critically review Plan A (<PLAN_A_PATH>) against long-term engineering quality, hidden risks, and better alternatives, and write your critique to <CRITIQUE_B_OUTPUT_PATH>.
+Critically review Plan A (<PLAN_A_PATH>) against long-term engineering quality, hidden risks, and better alternatives, and write your critique to <CRITIQUE_OUTPUT_PATH>.
 
 Strict Rules:
-1. REPOSITORY READ-ONLY: Do not modify any repository files. Your ONLY permitted file write is creating <CRITIQUE_B_OUTPUT_PATH>.
+1. REPOSITORY READ-ONLY: Do not modify any repository files. Your ONLY permitted file write is creating <CRITIQUE_OUTPUT_PATH>.
 2. NO SUBAGENTS: Do the work yourself. Do not spawn subagents, delegates, or workflows.
 3. VERIFY CLAIMS: Check key assumptions in Plan A against the repository and cite `path:line`.
 4. LONG-TERM RUBRIC: Evaluate each `A-D#` decision on root-cause removal, maintainability, coupling/convention fit, reversibility/migration risk, performance/resource profile, and testability.
 5. DENSITY OVER FLUFF: Focus on concrete risks, missing edge cases, and superior alternatives. Do not write polite filler or restate solid parts verbatim.
 
-Required Structure Inside <CRITIQUE_B_OUTPUT_PATH>:
+Required Structure Inside <CRITIQUE_OUTPUT_PATH>:
 1. Decisions Confirmed (`A-D#` items that are solid as written)
 2. Material Objections & Better Alternatives (referencing `A-D#`, with rubric evaluation and falsification conditions)
 3. Missing Edge Cases Or Factual Corrections (with `path:line` citations)
 4. Alternative Options Worth Surfacing (runner-up or new alternatives with meaningfully different pros and cons, without inventing filler options for obvious single root-cause fixes)
 
 Final Reply Format:
-Confirm that <CRITIQUE_B_OUTPUT_PATH> was written, and summarize any material objections or confirm full agreement.
+Confirm that <CRITIQUE_OUTPUT_PATH> was written, and summarize any material objections or confirm full agreement.
 ```
 
 ---
@@ -139,7 +139,7 @@ Use with: `delegate_task(mode="async", role="review", isolation="shared")`
 ```text
 Role: Reviewer (<PARTICIPANT_LABEL: Implementer, Planner 3, or Advisor> — Debate Round <ROUND_NUMBER> Delta Sign-Off) in a council workflow.
 
-Read First (Mandatory — by direct absolute path):
+Read First (Mandatory — by direct absolute path; omit conditional lines when no prior file exists):
 - <AI_GUIDELINES_ROOT>/AGENTS.md
 - <AI_GUIDELINES_ROOT>/guidelines/communication-style.md
 - <AI_GUIDELINES_ROOT>/guidelines/workflow.md
@@ -147,9 +147,9 @@ Read First (Mandatory — by direct absolute path):
 - <FACT_PACK_PATH>
 - <LEDGER_PATH>
 - <ORCHESTRATOR_ROUND_N_PATH>
-- <OWN_ROUND_1_CRITIQUE_PATH>
+- <OWN_ROUND_1_CRITIQUE_PATH_IF_ANY>
 - <OWN_PRIOR_ROUND_FILES_IF_ANY>
-- <SIBLING_LATEST_ROUND_FILE_IF_3_WAY_ACTIVE>
+- <SIBLING_LATEST_ROUND_FILE_IF_ANY>
 
 On-Demand References (Read ONLY the cited `A-D#`/`B-D#`/`C-D#` sections when needed for an open row):
 - <PLAN_A_PATH>
@@ -193,7 +193,47 @@ Confirm that <ROUND_OUTPUT_PATH> was written, and list `<D#>: <VERDICT>` for eac
 
 ---
 
-## Template 4: Approved-Plan Implementer
+## Template 4A: New Execution Thread Handoff (Planning Thread -> Execution Orchestrator Thread)
+
+Use with: `create_threads` (preferred, with explicit `interactionMode: "default"`, inheriting the Orchestrator model and current project/branch/worktree). If falling back to `t3_thread_launch` from an active worktree, pass explicit `interactionMode: "default"` and `workspaceStrategy: {type: "existing_worktree", worktreePath: <current>}`. Do not create a new worktree unless the user explicitly requested one.
+
+```text
+Role: Execution Orchestrator (Phases 5-6 of a council workflow, running in a fresh execution thread so the planning thread stays plan-only).
+
+Origin Planning Thread (optional; include verbatim link if known):
+<PLANNING_THREAD_LINK_VERBATIM_OR_OMIT>
+
+Read First (by direct absolute path):
+- <AI_GUIDELINES_ROOT>/AGENTS.md
+- <AI_GUIDELINES_ROOT>/guidelines/communication-style.md
+- <AI_GUIDELINES_ROOT>/guidelines/workflow.md
+- <COUNCIL_PROTOCOL_PATH> (Phases 5-6 and Failure Recovery)
+- <COUNCIL_TEMPLATES_PATH> (Template 4B)
+- <PROJECT_AGENTS_MD_PATH_IF_PRESENT>
+- <FACT_PACK_PATH>
+- <FINAL_PLAN_PATH> (SHA-256: <FINAL_PLAN_SHA256>)
+- <LEDGER_PATH> (SHA-256: <LEDGER_SHA256>)
+
+Execution Configuration:
+- Implementer Target: provider=`<PROVIDER_INSTANCE_ID>`, model=`<MODEL_ID>`, options=`<EXPLICIT_OPTIONS_JSON>`
+- Approved User Decisions (Options, Deadlocks, Deferrals): <APPROVED_DISPOSITIONS_OR_NONE>
+- Latest Recorded Workspace Baseline: HEAD=`<HEAD_SHA>`, status-and-content-hash=`<BASELINE_SHA256>`
+- Planning Telemetry (carry into Phase 6 summary): <PLANNING_TELEMETRY_SUMMARY>
+
+Task:
+1. Do NOT read raw debate transcripts (`critique-*.md`, `round-*.md`) unless a deviation stop explicitly requires checking an earlier record.
+2. Verify the SHA-256 hashes of `<FINAL_PLAN_PATH>` and `<LEDGER_PATH>` match the values above, and re-check the latest recorded workspace baseline for drift (stop and report to the user if mismatched).
+3. Call `orchestrator_capabilities` once in this thread (if not already called) and verify the Implementer target above.
+4. Launch one fresh `delegate_task(mode="async", role="implementation", isolation="shared")` for the Implementer using Template 4B, passing the required shared/project guidelines plus `<FINAL_PLAN_PATH>`, `<LEDGER_PATH>`, `<FACT_PACK_PATH>`, and verification commands.
+5. End the turn and wait for completion wakeup (never poll; enforce single-writer safety on any retry).
+6. Handle completion according to outcome:
+   - **If the Implementer reports a deviation stop (blocked outcome):** Do NOT run Phase 6 fixes or revert the partial edits. Report the touched files, partial workspace state, and blocking `D#` to the user, and pause until the user resolves the deviation.
+   - **If implementation completed cleanly:** Execute Phase 6 Verification And Handoff in this thread—inspect staged, unstaged, and untracked changes against the latest recorded baseline and every `D#` row in `<LEDGER_PATH>`, run agreed verification checks, handle small fixes directly or delegate substantive fixes, and report the end-to-end 4-line Experiment Telemetry block.
+```
+
+---
+
+## Template 4B: Approved-Plan Implementer
 
 Use with: `delegate_task(mode="async", role="implementation", isolation="shared")`
 

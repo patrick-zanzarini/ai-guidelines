@@ -44,8 +44,8 @@ Create one unique run directory per invocation using `<YYYY-MM-DD>_<slug>_<short
 
 - **Inside a Git repository:** `<repo-root>/.ai/artifacts/council/<YYYY-MM-DD>_<slug>_<short-id>/`
   - Before writing inside a repository, confirm `.ai/artifacts/` is Git-ignored (`git check-ignore`).
-  - If `.ai/artifacts/` is not ignored, fall back to a shared-readable scratch path outside the repo.
-- **Outside a Git repository (or when `.ai/artifacts/` is not ignored):** Use a **shared-readable** workspace directory (such as `<active-workspace>/.council/<YYYY-MM-DD>_<slug>_<short-id>/`), never a provider-private temp folder that another provider's child cannot read.
+  - If `.ai/artifacts/` is **not** Git-ignored, do **not** create drafts inside the repository (untracked drafts break workspace drift checks). Use a shared-readable directory **outside** the repository—for example, a sibling folder next to the repo root such as `<repo-parent>/.council-drafts/<YYYY-MM-DD>_<slug>_<short-id>/`.
+- **Outside a Git repository:** Use a **shared-readable** workspace directory (such as `<active-workspace>/.council/<YYYY-MM-DD>_<slug>_<short-id>/`), never a provider-private temp folder that another provider's child cannot read.
 
 Split drafts into isolated subdirectories so no blind planner sees another planner's folder:
 
@@ -72,10 +72,10 @@ Split drafts into isolated subdirectories so no blind planner sees another plann
 
 **Child draft-writing rule (token and truncation protection):**
 - Planning and review children remain strictly **READ-ONLY** on all repository files.
-- As the **sole write exception**, each planning or review child writes its full structured output directly to its single designated file under `<DRAFT_DIR>/b/` (for the Implementer) or `<DRAFT_DIR>/c/` (for `advisor=` / `planner3=`) and returns a brief confirmation summary (file path + 3–5 bullet highlights) to the Orchestrator.
+- As the **sole write exception**, each planning or review child writes its full structured output directly to its single designated file under `<DRAFT_DIR>/b/` (for the Implementer), `<DRAFT_DIR>/c/` (for `advisor=` / `planner3=`), or `<DRAFT_DIR>/a/` (only when the seeded-context guard delegates Plan A to a fresh planner) and returns a brief confirmation summary (file path + 3–5 bullet highlights) to the Orchestrator.
 - This prevents the Orchestrator from burning double output tokens copying full drafts and avoids completion-summary truncation on ambitious plans.
 
-**Retention:** Files under `.ai/artifacts/council/` are temporary workspace artifacts. Promote lasting architectural, product, security, or operational decisions into tracked repository documentation per `ai-guidelines/AGENTS.md`.
+**Retention:** Files under `.ai/artifacts/council/` are temporary workspace artifacts. Promote lasting architectural, product, security, or operational decisions into tracked repository documentation per `<AI_GUIDELINES_ROOT>/AGENTS.md`.
 
 ---
 
@@ -107,17 +107,18 @@ If the user explicitly invokes `council` on a clearly trivial task (such as a ty
 ## Phase 1: Shared Neutral Discovery (`shared/fact-pack.md`)
 
 1. Inspect relevant repository files, configuration, tests, and workspace state once (read-only).
-2. Capture the **workspace baseline**:
-   - Exact `git rev-parse HEAD` commit (if in a Git repo).
-   - Snapshot and SHA-256 hash of `git status --porcelain` (listing pre-existing staged, unstaged, and untracked paths so Phase 6 verification separates task changes from pre-existing user work).
+2. Capture a **content-aware workspace baseline** (when inside a Git repo):
+   - Exact `git rev-parse HEAD` commit.
+   - Snapshot of `git status --porcelain` (listing pre-existing staged, unstaged, and untracked paths).
+   - Content hash (SHA-256) covering `git diff HEAD` plus the contents of any pre-existing untracked files, so later edits to an already-dirty file are caught by drift checks and Phase 6 separates task changes from pre-existing user work.
 3. Write `shared/fact-pack.md` containing only verified facts:
    - User goal and exact requirements.
    - Acceptance criteria and hard constraints (platform, performance budgets, compatibility).
-   - Repository root, `HEAD` revision, and pre-existing dirty-state summary/hash.
+   - Repository root, `HEAD` revision, and content-aware baseline summary/hashes.
    - Relevant file paths, key symbol locations (`path:line`), and short essential excerpts.
    - Open factual unknowns and unresolved product questions.
 4. **Fact-only hygiene check:** Before Phase 2, verify that `shared/fact-pack.md` contains **zero** proposed architectures, preferred libraries, or implicit design framing. Remove any solution bias.
-5. **Blocker product-question gate:** If blocker-level product ambiguities remain unresolved (per `ai-guidelines/guidelines/workflow.md` Discovery step 3), ask the user now and append the answers to `shared/fact-pack.md` **before** launching Phase 2 so both models do not branch on incompatible assumptions.
+5. **Blocker product-question gate:** If blocker-level product ambiguities remain unresolved (per `<AI_GUIDELINES_ROOT>/guidelines/workflow.md` Discovery step 3), ask the user now and append the answers to `shared/fact-pack.md` **before** launching Phase 2 so models do not branch on incompatible assumptions.
 6. **High-stakes discovery option:** If file selection itself could bias a major architectural choice, tell the Implementer explicitly that the file list is only a starting point and encourage independent read-only repository inspection.
 
 ---
@@ -127,18 +128,19 @@ If the user explicitly invokes `council` on a clearly trivial task (such as a ty
 ### Path A: `depth=full` (Blind Multi-Model Planning)
 
 1. **Seeded-context guard:** If earlier turns in this thread already proposed or debated a specific architecture, the Orchestrator is no longer blind. Either:
-   - Spawn a fresh planner delegate using the Orchestrator's own model and `high` effort to write `a/plan-a.md` from `shared/fact-pack.md` in parallel with `b/plan-b.md`, or
+   - Spawn a fresh planner delegate using the Orchestrator's own model and `high` effort (Template 1 with `PLAN_LABEL=Plan A`, `A-D#` IDs, writing `a/plan-a.md`) in parallel with `b/plan-b.md` (and `c/plan-c.md` if `planner3=` is active). Record SHA-256 hashes of all delegated plans upon completion **before** opening them for Round 1 critique, or
    - Ask the user to approve a non-blind run explicitly (disclosure alone does not restore independence).
-2. **Freeze-before-read invariant:** Write and freeze `a/plan-a.md` (recording its SHA-256 hash in the thread) **before** launching `delegate_task` for Plan B (and Plan C if `planner3=` is active)—or in the same parallel tool turn **before** ending the turn so delegated plans cannot exist yet when Plan A is written. Never pass `<DRAFT_DIR>/a/`, `<DRAFT_DIR>/b/`, or `<DRAFT_DIR>/c/` across blind planners.
+2. **Freeze-before-read invariant:** When the Orchestrator drafts Plan A directly, write and freeze `a/plan-a.md` (recording its SHA-256 hash in the thread) **before** launching `delegate_task` for Plan B (and Plan C if `planner3=` is active)—or in the same parallel tool turn **before** ending the turn so delegated plans cannot exist yet when Plan A is written. Never pass `<DRAFT_DIR>/a/`, `<DRAFT_DIR>/b/`, or `<DRAFT_DIR>/c/` across blind planners.
 3. **Launch Plan B (and optional Plan C):** Call `delegate_task(mode="async", role="design", isolation="shared")` using Template 1, passing `shared/fact-pack.md` and output target `b/plan-b.md` (`B-D#` IDs). If `planner3=` is set, launch a second parallel `delegate_task` using Template 1 with output target `c/plan-c.md` (`C-D#` IDs). End the turn and wait for all active planners to wake the thread.
 4. **Mid-planning child questions:** If a child pauses with a question, answer factual questions with verified facts only (appending them to `shared/fact-pack.md`) and escalate product questions to the user. Never leak any planner's design into an answer.
 5. **Early-exposure recovery:** If any plan is exposed before all blind plans are frozen, discard the compromised draft and regenerate it in a fresh context (or get explicit user approval to continue non-blind).
-6. **Freeze delegated plans:** Once `b/plan-b.md` (and `c/plan-c.md` if active) is written, record its SHA-256 hash. Do not retroactively edit `a/plan-a.md`.
+6. **Freeze delegated plans:** Once all delegated plans (`b/plan-b.md`, plus `a/plan-a.md` or `c/plan-c.md` if delegated) are written, record their SHA-256 hashes before starting Round 1 critique. Do not retroactively edit any frozen blind plan.
 
 ### Path B: `depth=light` (Single Plan + Cross-Model Critique)
 
 1. Orchestrator writes `a/plan-a.md` using the Required Plan Structure below (`A-D#` IDs).
-2. Orchestrator launches a fresh `delegate_task(mode="async", role="review", isolation="shared")` using Template 2B (Light-Mode Single-Plan Critique), passing `shared/fact-pack.md` and `a/plan-a.md`, with output target `b/critique-b.md` (and optionally a parallel `c/critique-c.md` if `advisor=` is set).
+2. Orchestrator launches a fresh `delegate_task(mode="async", role="review", isolation="shared")` using Template 2B (Light-Mode Single-Plan Critique), passing `shared/fact-pack.md` and `a/plan-a.md`, with output target `b/critique-b.md`.
+   - If `advisor=` is set—or if `planner3=` is set under `depth=light` (inform the user that `planner3=` acts as an additional critic in `light` depth since only one plan is written, unless they prefer `depth=full`)—launch a parallel Template 2B delegate targeting `c/critique-c.md`.
 3. When critique finishes, settle any factual disputes with read-only checks, build `shared/ledger.md`, and enter the Adaptive Round Gate (Rounds 2+) if any row remains `disputed`; otherwise go directly to Phase 4.
 
 ### Required Plan Structure (`a/plan-a.md`, `b/plan-b.md`, and optional `c/plan-c.md`)
@@ -213,25 +215,25 @@ Both models must obey these rules in every critique and debate round:
      3. **`Overrides position of:`** List any participant decision ID (`B-D#`, `C-D#`) overridden by the synthesis (or `None`). Do **not** write a self-verdict such as `"Orchestrator Verdict: ACCEPT"` on your own synthesis.
      4. **Full proposed text + new verified evidence** (tagged by evidence type: `[source-inspection | probe | test | benchmark | reasoning]`) and exact cited `A-D#`/`B-D#`/`C-D#` section references.
    - Launch a fresh `delegate_task(mode="async", role="review", isolation="shared")` for the Implementer using Template 3, targeting `b/round-<R>-b.md`.
-   - If `planner3=` is active—or if `advisor=` is active and open `disputed`/`deadlock` rows remain—launch a parallel fresh `delegate_task` using Template 3 targeting `c/round-<R>-c.md`.
+   - If `planner3=` is active—or if `advisor=` is active and open `disputed` rows remain (or when invoking `advisor=` once as a tie-breaker on a frozen `deadlock` row)—launch a parallel fresh `delegate_task` using Template 3 targeting `c/round-<R>-c.md`.
    - **On-demand reference split (input token control):**
-     - **Mandatory reads:** `shared/fact-pack.md`, `shared/ledger.md`, `a/round-<R>-a.md`, the participant's **own Round 1 critique** (`critique-b.md`/`critique-c.md`), the participant's own prior `round-<k>-*.md` files, and—in 3-way runs—the **sibling's latest round file** (`b/round-<R-1>-b.md` or `c/round-<R-1>-c.md`).
+     - **Mandatory reads (conditional on existing artifacts):** `shared/fact-pack.md`, `shared/ledger.md`, `a/round-<R>-a.md`, the participant's **own Round 1 critique if one exists** (`critique-b.md`/`critique-c.md`; omitted for a late-joining Round 2+ `advisor=`), the participant's own prior `round-<k>-*.md` files if any, and—in 3-way runs starting at Round 3—the **sibling's latest round file if one exists** (`b/round-<R-1>-b.md` or `c/round-<R-1>-c.md`; in Round 2, no prior sibling round file exists yet, so rely on `a/round-2-a.md` + cited Round 1 critiques).
      - **On-demand references:** `plan-a/b/c.md` and other participants' Round 1 critiques. Instruct the child to read only the specific cited `A-D#`/`B-D#`/`C-D#` sections when needed—with the mandatory guardrail that **before countering or rejecting any position attributed to `X-D#`, the child must open and verify that cited section directly** (and may read wider if a reference is incomplete or cross-depends on another row).
 3. **Verdict-to-Status mapping & Verdict Binding (Template 3):**
    - Require every technical claim in Template 3 to carry an evidence tag: `[source-inspection | probe | test | benchmark | reasoning]`.
    - `ACCEPT` -> `agreed`, `adopted-A`, `adopted-B`, `adopted-C`, or `merged` (bound to the exact reviewed text with no added conditions).
-   - `ACCEPT-WITH-CONDITIONS` -> non-material precision clarifications or implementation guards that do **not** change design, scope, risk, or agreed constraints. Copy each condition verbatim into the `## D#` detail section of `shared/ledger.md`. If the Orchestrator judges that any condition materially changes design, scope, risk, or an agreed constraint, treat it as `COUNTER-PROPOSAL` and apply the round gate to **that delta alone**, carrying forward sign-off on unchanged clauses.
+   - `ACCEPT-WITH-CONDITIONS` -> maps to the same non-disputed `Status` as `ACCEPT` (`agreed`, `adopted-A`, `adopted-B`, `adopted-C`, or `merged`) for non-material precision clarifications or implementation guards that do **not** change design, scope, risk, or agreed constraints. Copy each condition verbatim into the `## D#` detail section of `shared/ledger.md`. If the Orchestrator judges that any condition materially changes design, scope, risk, or an agreed constraint, treat it as `COUNTER-PROPOSAL` and apply the round gate to **that delta alone**, carrying forward sign-off on unchanged clauses.
    - `COUNTER-PROPOSAL` -> stays `disputed` (counts as progress: new candidate design).
    - `BLOCKING-OBJECTION` -> stays `disputed` if accompanied by new verified evidence (`source-inspection`, `probe`, `test`, or `benchmark`—never pure `reasoning`) or a concrete probe request (`pending-probe`), or moves to `deadlock` if stagnant / ceiling reached.
    - `USER-OPTION` -> `user-option`.
-4. **Closing Final-Round Counter-Proposals (Single-Row Confirmation vs. `orchestrator-resolved`):**
-   - If Round `R` ends with a material `COUNTER-PROPOSAL` on one or two rows (for example, changing scope, risk, or an agreed constraint) that another active participant has not reviewed:
-     - **When `R < effective_ceiling`:** Prefer a cheap **single-row confirmation round** (Round `R + 1`) sending only the affected `D#` row(s) and the sibling's counter-proposal to the non-signing participant(s), allowing only `ACCEPT` or `BLOCKING-OBJECTION`.
-     - **When `R == effective_ceiling` (or when closing a strictly narrower refinement without another round):** Do **not** mark the row `merged` / "unanimous." Mark its status **`orchestrator-resolved`**, record the exact change, who reviewed it, who did not sign off on the final text, and why it was closed in `## D#`, and surface it as a blocking item in Phase 4.
+4. **Closing Unresolved Rows At Round End (Confirmation Round vs. Ceiling Closure):**
+   - If Round `R` ends with any remaining `disputed` row(s) whose final text or material `COUNTER-PROPOSAL` was not signed off by every active participant:
+     - **When `R < effective_ceiling`:** Prefer a cheap **focused confirmation round** (Round `R + 1`) sending only the affected `D#` row(s) and the sibling's counter-proposal to the non-signing participant(s), allowing only `ACCEPT` or `BLOCKING-OBJECTION`.
+     - **When `R == effective_ceiling` (or when closing a strictly narrower refinement without another round):** Transition **every** remaining `disputed` row explicitly—never leave a row silently `merged` / "unanimous" without point-by-point sign-off. Mark each closed-without-full-sign-off row **`orchestrator-resolved`** (recording the exact change, who reviewed it, who did not sign off on the final text, and why it was closed in `## D#`), or mark it **`user-option`** / **`deadlock`** as appropriate, and surface every one as blocking in Phase 4.
 5. **Per-decision progress and stagnation rules:**
    - Evaluate progress **per open `D#` row** against Round `R - 1`:
      - A `D#` row **progressed** if Round `R` resolved it, produced new verified evidence (`[source-inspection | probe | test | benchmark]`) that changed an assumption, or introduced a genuinely new candidate/hybrid design not yet stress-tested. Pure `[reasoning]` without new facts or a new candidate design does not count as progress.
-     - A `D#` row **stagnated** if it produced none of those or repeated an already-addressed argument. Freeze a stagnant row immediately as `deadlock` or `user-option` so it does not consume future rounds, without blocking active progress on other `D#` rows.
+     - A `D#` row **stagnated** if it produced none of those or repeated an already-addressed argument. Freeze a stagnant row immediately as `deadlock` or `user-option` so it does not consume future rounds, without blocking active progress on other `D#` rows. (Exception: an explicitly requested `advisor=` tie-breaker may review a frozen `deadlock` row once; if still unresolved, keep it `deadlock` for Phase 4.)
    - **Soft cap (Round 2):** After Round 2, stop for standard tasks if no open `disputed` rows remain or if remaining rows are user-owned preferences.
    - **Progress-gated extension (Rounds 3 to `effective_ceiling`):** Automatically run Round `R + 1` **only if** `R < effective_ceiling`, at least one `disputed` row remains, **and** at least one progress condition held in Round `R` (new verified evidence, a new untested hybrid/candidate design, or strictly fewer unresolved `disputed` rows than Round `R - 1`).
    - **Global stagnation stop:** If zero open `D#` rows progressed in Round `R`, stop immediately and escalate remaining open rows to Phase 4.
@@ -240,15 +242,15 @@ Both models must obey these rules in every critique and debate round:
 
 ## Phase 4: User Approval Gate
 
-1. **Workspace drift check:** Re-check `git rev-parse HEAD` and `git status --porcelain` against `shared/fact-pack.md`. If relevant repository state changed during planning, refresh `shared/fact-pack.md` and re-evaluate affected `D#` rows before asking for approval.
+1. **Workspace drift check:** Re-check the content-aware baseline (`HEAD`, `git status --porcelain`, and diff/untracked content hash) against `shared/fact-pack.md`. If relevant repository state changed during planning, refresh `shared/fact-pack.md` with the new baseline and re-evaluate affected `D#` rows before asking for approval.
 2. **Write `shared/proposed-plan.md` (Versioned Proposal Artifact):**
    - Write the full detailed synthesis (goal, scope, ordered steps, affected files/interfaces, verification plan, risks, and per-decision details) to `shared/proposed-plan.md` and compute its **SHA-256 hash**.
 3. **Present a scannable decision package in chat (do not dump full prose into chat):**
-   - **Decisions Needed & Approval Anchor:** List the exact choices required and cite `shared/proposed-plan.md` with its **SHA-256 hash** (so user approval binds to a known revision) plus a clickable link to `shared/ledger.md`.
+   - **Decisions Needed & Approval Anchor:** List the exact choices required, cite `shared/proposed-plan.md` with its **SHA-256 hash** (so user approval binds to a known revision) plus a clickable link to `shared/ledger.md`, and explicitly state: *"Approval launches a new top-level execution thread for implementation and verification (reply `same_thread=true` to implement in this thread instead)."*
    - **Compact Decision Ledger Index:** Show the compact summary table from `shared/ledger.md` (full specifications and copied conditions remain in the `## D#` sections of `shared/ledger.md` and `shared/proposed-plan.md`).
-   - **All Blocking Rows In Full:** Display every `user-option`, `deadlock`, `pending-probe`, and `orchestrator-resolved` row in full in chat so the user can decide without opening extra files. For `orchestrator-resolved` rows, state the exact change, who reviewed it, who did not sign off on the final text, and why it was closed.
+   - **All Blocking Rows In Full:** Display every `user-option`, `deadlock`, `pending-probe`, `orchestrator-resolved`, and any remaining `disputed` row in full in chat so the user can decide without opening extra files. For `orchestrator-resolved` rows, state the exact change, who reviewed it, who did not sign off on the final text, and why it was closed.
    - **Viable Alternative Options:**
-     - Follow the root-cause rule from the global agent instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/config/GEMINI.md`): when fixing an issue and one fix clearly removes the root cause with small downsides, recommend it directly without inventing weaker alternatives.
+     - Follow the anti-filler rule in Phase 2 (Required Plan Structure, item 7): when fixing an issue and one fix clearly removes the root cause with small downsides, recommend it directly without inventing weaker alternatives.
      - For new features, architecture, or any decision where a genuinely viable alternative has meaningfully different pros and cons (even if the models agreed on a preferred main option), present the alternative concisely with its concrete pros, cons, and why the main recommendation won—so the user can override if their priority differs.
      - For unresolved `user-option` or technical `deadlock` rows, present each side's strongest deciding argument and evidence, state what check or choice resolves a deadlock, and give a clear recommendation.
    - **Planning Telemetry (4 lines):** Emit planning telemetry right at Phase 4 so runs that stop or pause at approval still capture evaluation data:
@@ -256,28 +258,45 @@ Both models must obey these rules in every critique and debate round:
      - `Planning:` Depth (`full`/`light`), debate rounds run (`<N>`), early exit / extension / confirmation-round note
      - `Impact by Participant:` Material `D#` decisions changed per participant (for example, `B: D1, D3 | C: D2, D4` or `None`)
      - `Cost:` `<child runs>` child runs, `<partial wakeups>` partial wakeups, `<elapsed wall time to Phase 4>`
-4. **Strict approval condition:** Do not edit repository files until the user explicitly approves the cited `shared/proposed-plan.md` revision **and** gives an explicit resolution or explicit deferral for **every** `user-option`, `deadlock`, `pending-probe`, and `orchestrator-resolved` row in `shared/ledger.md`.
+4. **Strict approval condition:** Do not edit repository files or launch the execution thread until the user explicitly approves the cited `shared/proposed-plan.md` revision **and** gives an explicit resolution or explicit deferral for **every** `user-option`, `deadlock`, `pending-probe`, `orchestrator-resolved`, and `disputed` row in `shared/ledger.md`.
 5. **Targeted revision:** If the user changes one decision or requests a material revision, re-plan only the affected `D#` rows, update `shared/proposed-plan.md` (with a new SHA-256 hash), and obtain fresh user approval tied to the revised version.
 
 ---
 
-## Phase 5: Implementation
+## Phase 5: Implementation (New Execution Thread By Default)
 
-1. Re-check workspace baseline drift immediately before implementation.
-2. **Promote, do not rewrite:** Create `shared/final-plan.md` directly from the approved `shared/proposed-plan.md` revision plus the user's recorded option/deadlock/deferral dispositions (do not re-synthesize from scratch, to prevent drift between what the user approved and what the Implementer receives). Update `shared/ledger.md` so every blocking row records its approved disposition.
-3. Launch one fresh `delegate_task(mode="async", role="implementation", isolation="shared")` using Template 4 (passing explicit `interactionMode: "default"` if needed and permitted).
-4. Pass **only** `shared/final-plan.md`, `shared/ledger.md`, `shared/fact-pack.md`, and verification commands. Never pass raw debate transcripts (`critique-*.md`, `round-*.md`).
-5. **Single-writer invariant:** Maintain at most one active writer (the designated Implementer) in the shared checkout unless the user explicitly asks for parallel worktrees, even when a third model (`advisor=` or `planner3=`) participated in planning.
-6. **Deviation stop rule:** If the Implementer encounters a discovery that invalidates an approved `D#` decision, materially expands scope, changes user-visible behavior beyond the plan, or increases risk, it must stop immediately, leave its partial edits in place without reverting or committing, report every touched file and the exact blocking `D#`, and hand back to the Orchestrator for user direction.
+Keep the planning thread dedicated strictly to discovery, blind planning, debate, and approval. Once the user approves the plan, run implementation and verification in a **new top-level T3 Code thread** with a clean context window containing only the approved plan artifacts and required guidelines.
+
+### Step 5A: Handoff From The Planning Thread
+
+1. Re-check the content-aware workspace baseline immediately before handoff; also verify that `shared/proposed-plan.md`'s current SHA-256 hash matches the revision approved by the user.
+2. **Promote, do not rewrite:** Create `shared/final-plan.md` directly from the approved `shared/proposed-plan.md` revision plus the user's recorded option/deadlock/deferral dispositions (do not re-synthesize from scratch, to prevent drift between what the user approved and what the Implementer receives). Update `shared/ledger.md` so every blocking row records its approved disposition, and compute SHA-256 hashes of both `shared/final-plan.md` and `shared/ledger.md`.
+3. **Create the new top-level execution thread:**
+   - Prefer `create_threads` (inherits the current project, branch, and active worktree) with explicit **`interactionMode: "default"`** so the execution thread never inherits `plan` mode and can execute Phase 5B and Phase 6 fixes.
+   - If falling back to `t3_thread_launch`, also pass explicit **`interactionMode: "default"`**, and when the planning thread is inside a worktree pass `workspaceStrategy: {type: "existing_worktree", worktreePath: <current>}` (because `t3_thread_launch` without `workspaceStrategy` opens in the project root instead of the current worktree). Do **not** create a new worktree unless the user explicitly requested one; if the user did request a new worktree, verify its `HEAD` matches the approved baseline before delegating.
+   - Set its initial prompt using **Template 4A** (Execution Orchestrator Handoff), passing the required shared/project guideline paths, `council` protocol/template paths, `shared/final-plan.md` (with SHA-256), `shared/ledger.md` (with SHA-256), `shared/fact-pack.md`, Implementer target, approved dispositions, latest recorded baseline, and Phase 4 planning telemetry counts. Never pass raw debate transcripts (`critique-*.md`, `round-*.md`).
+4. **Close out the planning thread cleanly:** Post the new execution thread's verbatim `link` in the planning thread, state that implementation and verification will run there, and stop. Do not start code edits or verification in the planning thread.
+5. **Exceptions:**
+   - If the user explicitly replied `same_thread=true` (or asked to implement in the same thread), skip Step 5A.3–5A.4 and execute Step 5B directly in the current thread.
+   - If `create_threads` and `t3_thread_launch` are both unavailable, report the limitation and ask the user before implementing inside the planning thread.
+
+### Step 5B: Execution Inside The New Execution Thread
+
+1. Read `shared/final-plan.md`, `shared/ledger.md`, `shared/fact-pack.md`, and `references/brief-templates.md` (**Template 4B**). Verify the SHA-256 hashes of `shared/final-plan.md` and `shared/ledger.md` match Template 4A, and re-check the latest recorded workspace baseline before delegating. Do **not** read raw debate transcripts (`critique-*.md`, `round-*.md`) unless a deviation stop explicitly requires checking an earlier record.
+2. Call `orchestrator_capabilities` once in this thread **if not already called in this thread** (handles `same_thread=true`) to resolve the specified Implementer target and explicit `target.options`.
+3. Launch one fresh `delegate_task(mode="async", role="implementation", isolation="shared")` using **Template 4B** (passing explicit `interactionMode: "default"` if needed and permitted), giving the child the required shared/project guidelines plus `shared/final-plan.md`, `shared/ledger.md`, `shared/fact-pack.md`, and verification commands (never raw debate transcripts).
+4. **Single-writer invariant:** Maintain at most one active writer (the designated Implementer) in the shared checkout unless the user explicitly asks for parallel worktrees, even when a third model (`advisor=` or `planner3=`) participated in planning.
+5. **Deviation stop rule (blocked outcome):** If the Implementer encounters a discovery that invalidates an approved `D#` decision, materially expands scope, changes user-visible behavior beyond the plan, or increases risk, it must stop immediately, leave its partial edits in place without reverting or committing, report every touched file and the exact blocking `D#`, and hand back to the execution Orchestrator. When a deviation stop occurs, the execution Orchestrator must **not** proceed to Phase 6 fixes or revert the partial edits—report the partial state, touched files, and blocking `D#` to the user and pause until the user resolves the deviation (approving a targeted revision or requesting a revert).
+6. When implementation finishes cleanly without a deviation stop, continue immediately to **Phase 6: Verification And Handoff** inside the execution thread.
 
 ---
 
 ## Phase 6: Verification And Handoff
 
-1. **Baseline-aware inspection:** Compare current `git status --porcelain` (staged, unstaged, and untracked files) and diffs against the Phase 1 baseline recorded in `shared/fact-pack.md`. Review all changes introduced by the task against `shared/final-plan.md` and every `D#` row in `shared/ledger.md`.
+1. **Baseline-aware inspection:** Compare current `git status --porcelain` (staged, unstaged, and untracked files) and diffs against the latest recorded content-aware baseline in `shared/fact-pack.md`. Review all changes introduced by the task against `shared/final-plan.md` and every `D#` row in `shared/ledger.md`.
 2. **Proportional checks:** Run the narrowest meaningful checks first, then broader checks proportionate to risk. Report any check that could not run and why.
 3. **Review fixes:**
-   - Fix tiny, obvious review findings directly in the Orchestrator thread.
+   - Fix tiny, obvious review findings directly in the execution Orchestrator thread.
    - Delegate substantive or multi-file fixes back to the Implementer via a fresh `delegate_task` citing exact findings and remaining scope.
    - For high-risk tasks, optionally run a fresh review delegate against the baseline diff and `shared/ledger.md`.
 4. **End-To-End Experiment Telemetry (4 lines):** Include an updated summary block at Phase 6 handoff:
@@ -290,13 +309,15 @@ Both models must obey these rules in every critique and debate round:
 
 ## Failure Recovery
 
-- **Read-only child failure or timeout (Phases 2–3):** Confirm the child is no longer running (cancel with `task_cancel` if still active), then retry once with the same brief and selected model. If it fails again, stop and ask the user before switching models or continuing with a single plan.
+- **Read-only child failure or timeout (Phases 2–3):** Confirm the child is no longer running (cancel with `task_cancel` if still active), then retry once with the same brief and selected model. If it fails again, stop and ask the user before switching models or continuing with fewer planners.
 - **Implementation child failure or timeout (Phase 5 — single-writer protection):**
   1. Never launch a replacement while the first child may still be running. Follow T3's `next` instructions, or call `task_cancel` and confirm termination first.
-  2. Inspect `git status --porcelain` and diffs against the Phase 1 baseline to identify all partial edits already on disk.
+  2. Inspect `git status --porcelain` and diffs against the latest recorded baseline to identify all partial edits already on disk.
   3. Brief the replacement `delegate_task` on the exact partial state and remaining work only (or ask the user whether to revert and restart cleanly).
-- **Repository state changed mid-workflow:** Refresh `shared/fact-pack.md` with the new `HEAD`/baseline and re-run only the affected planning or approval steps.
-- **User swaps Implementer mid-workflow:**
-  - During planning: regenerate `b/plan-b.md` (or `b/critique-b.md` in `light` depth) with the new model before cross-review.
-  - After user approval: execute Phase 5 directly with the new Implementer using `shared/final-plan.md` and `shared/ledger.md`.
+- **Repository state changed mid-workflow:** Refresh `shared/fact-pack.md` with the new content-aware baseline (`HEAD`, `git status --porcelain`, diff/untracked content hash) and re-run only the affected planning or approval steps.
+- **User swaps a participant mid-workflow:**
+  - **Implementer swapped during planning:** Regenerate `b/plan-b.md` (or `b/critique-b.md` in `light` depth) with the new model before cross-review.
+  - **Implementer swapped after user approval:** Execute Phase 5B directly in the execution thread with the new Implementer using `shared/final-plan.md` and `shared/ledger.md`.
+  - **Orchestrator swapped during planning:** Regenerate `a/plan-a.md` in a fresh context (or get explicit user approval to continue from the existing frozen `a/plan-a.md`) before cross-review.
+  - **`planner3=` or `advisor=` swapped during planning:** Regenerate `c/plan-c.md` (for `planner3=`) or `c/critique-c.md` (for Round 1 `advisor=`) before the next round; after Round 1, run the replacement from the current open `D#` delta using Template 3.
 - **Fresh `delegate_task` rule:** Always use a fresh `delegate_task` for each review, debate round, re-check, and implementation handoff. Never use `t3_thread_send` for reviews or re-checks.
