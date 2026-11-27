@@ -66,6 +66,40 @@ guidelines/
   commits.md
   progressive-disclosure.md
   source-comments.md
+skills/
+  council/
+    SKILL.md
+    references/
+      protocol.md
+      brief-templates.md
+```
+
+## Experimental Opt-In Skills
+
+Opt-in skills live under `skills/<name>/` and are never active by default.
+
+- [Council](skills/council/SKILL.md) — experimental cross-model orchestrator-implementer workflow for T3 Code (opt-in via `/council`, `$council`, or explicit request).
+
+To expose a tracked skill across providers without duplicating files, run the command below from the root of your `ai-guidelines` checkout.
+
+On Windows (PowerShell directory junctions):
+
+```powershell
+$target = (Resolve-Path "skills\council").Path
+foreach ($dir in @("$env:USERPROFILE\.agents\skills", "$env:USERPROFILE\.claude\skills", "$env:USERPROFILE\.codex\skills", "$env:USERPROFILE\.gemini\config\skills")) {
+  New-Item -ItemType Directory -Path $dir -Force | Out-Null
+  New-Item -ItemType Junction -Path (Join-Path $dir "council") -Target $target | Out-Null
+}
+```
+
+On macOS or Linux (symlinks):
+
+```bash
+target="$PWD/skills/council"
+for dir in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.gemini/config/skills"; do
+  mkdir -p "$dir"
+  ln -s "$target" "$dir/council"
+done
 ```
 
 ## Communication Style

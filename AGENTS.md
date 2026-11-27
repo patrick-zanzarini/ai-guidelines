@@ -27,6 +27,14 @@ Before creating, changing, or reviewing agent instructions or workflow guideline
 
 Each reusable rule has one owner document. Other files should link to the owner instead of redefining the rule.
 
+## Opt-In Experimental Skills
+
+Do not load or activate experimental skills for ordinary tasks. Activate an experimental skill only when the user explicitly requests it or invokes it by name.
+
+| Skill | Activation |
+|-------|------------|
+| [Council](skills/council/SKILL.md) | Strictly opt-in (`/council`, `$council`, or explicit council / multi-model blind-planning request in T3 Code). |
+
 ## Universal Standards
 
 ### Interaction Behavior
