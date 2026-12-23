@@ -79,7 +79,6 @@ AGENTS.md
 guidelines/
   workflow.md
   tasks.md
-  interviewing.md
   commits.md
   progressive-disclosure.md
 ```

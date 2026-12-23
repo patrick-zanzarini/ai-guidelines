@@ -62,7 +62,6 @@ guidelines/
   communication-style.md
   workflow.md
   tasks.md
-  interviewing.md
   commits.md
   progressive-disclosure.md
   source-comments.md
@@ -72,6 +71,8 @@ skills/
     references/
       protocol.md
       brief-templates.md
+  plan-review/
+    SKILL.md
 ```
 
 ## Experimental Opt-In Skills
@@ -79,37 +80,55 @@ skills/
 Opt-in skills live under `skills/<name>/` and are never active by default.
 
 - [Council](skills/council/SKILL.md) — experimental cross-model orchestrator-implementer workflow for T3 Code (opt-in via `/council`, `$council`, or explicit request).
+- [Plan Review](skills/plan-review/SKILL.md) — lightweight in-thread single-pass cross-model plan critique for T3 Code (opt-in via `/plan-review`, `$plan-review`, or explicit request).
 
-To expose a tracked skill across providers without duplicating files, run the command below from the root of your `ai-guidelines` checkout.
+To expose tracked skills across providers without duplicating files, run the command below from the root of your `ai-guidelines` checkout.
 
-On Windows (PowerShell directory junctions):
+On Windows (PowerShell directory junctions for `.agents`, Claude, and Codex, plus `skills.json` for Antigravity, because Antigravity skips directory junctions inside `config/skills/`):
 
 ```powershell
-$target = (Resolve-Path "skills\council").Path
-foreach ($dir in @("$env:USERPROFILE\.agents\skills", "$env:USERPROFILE\.claude\skills", "$env:USERPROFILE\.codex\skills", "$env:USERPROFILE\.gemini\config\skills")) {
-  New-Item -ItemType Directory -Path $dir -Force | Out-Null
-  $link = Join-Path $dir "council"
-  if (-not (Test-Path -LiteralPath $link)) {
-    New-Item -ItemType Junction -Path $link -Target $target | Out-Null
+$skillsRoot = (Resolve-Path "skills").Path
+foreach ($skillName in @("council", "plan-review")) {
+  $target = Join-Path $skillsRoot $skillName
+  foreach ($dir in @("$env:USERPROFILE\.agents\skills", "$env:USERPROFILE\.claude\skills", "$env:USERPROFILE\.codex\skills")) {
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $link = Join-Path $dir $skillName
+    if (-not (Test-Path -LiteralPath $link)) {
+      New-Item -ItemType Junction -Path $link -Target $target | Out-Null
+    }
   }
+}
+```
+
+For Antigravity (and T3 Code's Antigravity config directory), register `skills/` directly in `skills.json` so Antigravity scans the real skill directories:
+
+```json
+{
+  "entries": [
+    {
+      "path": "C:/Git/ai-guidelines/skills"
+    }
+  ]
 }
 ```
 
 On macOS or Linux (symlinks):
 
 ```bash
-target="$PWD/skills/council"
-for dir in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.gemini/config/skills"; do
-  mkdir -p "$dir"
-  [ -e "$dir/council" ] || ln -s "$target" "$dir/council"
+for skill in council plan-review; do
+  target="$PWD/skills/$skill"
+  for dir in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.gemini/config/skills"; do
+    mkdir -p "$dir"
+    [ -e "$dir/$skill" ] || ln -s "$target" "$dir/$skill"
+  done
 done
 ```
 
 ## Communication Style
 
-[Communication Style](guidelines/communication-style.md) is the single owner for shared writing rules. A global or consuming `AGENTS.md` file must explicitly require agents to read the guideline by direct path. A Markdown link without a mandatory-read instruction is not sufficient.
+[Communication Style](guidelines/communication-style.md) owns the full writing standard for formal plans, procedures, technical documentation, and user-facing error messages. [AGENTS.md](AGENTS.md) includes the short chat-reply summary so normal conversation does not require an extra file read.
 
-When migrating existing instructions, remove duplicate detailed writing rules from other `AGENTS.md` files. Keep only the mandatory-read instruction and true scope-specific exceptions.
+When migrating existing instructions, remove duplicate detailed writing rules from consuming `AGENTS.md` files. Keep only the route to `ai-guidelines/AGENTS.md` and true scope-specific exceptions.
 
 ## Source Comments
 
