@@ -73,14 +73,22 @@ skills/
       brief-templates.md
   plan-review/
     SKILL.md
+  codex-imagegen/
+    SKILL.md
+  codex-audiogen/
+    SKILL.md
 ```
 
-## Experimental Opt-In Skills
+## Opt-In Skills
 
 Opt-in skills live under `skills/<name>/` and are never active by default.
 
 - [Council](skills/council/SKILL.md) — experimental cross-model orchestrator-implementer workflow for T3 Code (opt-in via `/council`, `$council`, or explicit request).
 - [Plan Review](skills/plan-review/SKILL.md) — lightweight in-thread single-pass cross-model plan critique for T3 Code (opt-in via `/plan-review`, `$plan-review`, or explicit request).
+- [Codex Image Generation](skills/codex-imagegen/SKILL.md) — delegates image requests to Codex through T3 Code (opt-in via `/codex-imagegen` or explicit request).
+- [Codex Audio Generation](skills/codex-audiogen/SKILL.md) — delegates audio requests to Codex through T3 Code (opt-in via `/codex-audiogen` or explicit request).
+
+The two Codex generation skills are for Claude Code and Antigravity. Do not link them into `.codex/skills` or `.agents/skills`, because Codex reads both directories and does the generation itself.
 
 To expose tracked skills across providers without duplicating files, run the command below from the root of your `ai-guidelines` checkout.
 
@@ -88,9 +96,17 @@ On Windows (PowerShell directory junctions for `.agents`, Claude, and Codex, plu
 
 ```powershell
 $skillsRoot = (Resolve-Path "skills").Path
-foreach ($skillName in @("council", "plan-review")) {
+$claude = "$env:USERPROFILE\.claude\skills"
+$allDirs = @("$env:USERPROFILE\.agents\skills", $claude, "$env:USERPROFILE\.codex\skills")
+$skillDirs = [ordered]@{
+  "council"        = $allDirs
+  "plan-review"    = $allDirs
+  "codex-imagegen" = @($claude)
+  "codex-audiogen" = @($claude)
+}
+foreach ($skillName in $skillDirs.Keys) {
   $target = Join-Path $skillsRoot $skillName
-  foreach ($dir in @("$env:USERPROFILE\.agents\skills", "$env:USERPROFILE\.claude\skills", "$env:USERPROFILE\.codex\skills")) {
+  foreach ($dir in $skillDirs[$skillName]) {
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     $link = Join-Path $dir $skillName
     if (-not (Test-Path -LiteralPath $link)) {
@@ -118,6 +134,13 @@ On macOS or Linux (symlinks):
 for skill in council plan-review; do
   target="$PWD/skills/$skill"
   for dir in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.gemini/config/skills"; do
+    mkdir -p "$dir"
+    [ -e "$dir/$skill" ] || ln -s "$target" "$dir/$skill"
+  done
+done
+for skill in codex-imagegen codex-audiogen; do
+  target="$PWD/skills/$skill"
+  for dir in "$HOME/.claude/skills" "$HOME/.gemini/config/skills"; do
     mkdir -p "$dir"
     [ -e "$dir/$skill" ] || ln -s "$target" "$dir/$skill"
   done
