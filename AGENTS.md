@@ -47,7 +47,7 @@ Do not load or activate opt-in skills for ordinary tasks. Activate an opt-in ski
 |-------|------------|
 | [Council](skills/council/SKILL.md) | Strictly opt-in (`/council`, `$council`, or explicit council / multi-model blind-planning request in T3 Code). |
 | [Plan Review](skills/plan-review/SKILL.md) | Strictly opt-in (`/plan-review`, `$plan-review`, or explicit request to review a draft plan with Opus or another model in T3 Code). |
-| [Codex Image Generation](skills/codex-imagegen/SKILL.md) | `/codex-imagegen`, explicit request for Codex images, or an approved plan that includes image generation in T3 Code. |
+| [Codex Image Generation](skills/codex-imagegen/SKILL.md) | `/codex-imagegen`, explicit request for Codex images, an approved plan, or a repository workflow that designates Codex for image generation in T3 Code. |
 | [Codex Audio Generation](skills/codex-audiogen/SKILL.md) | `/codex-audiogen`, explicit request for Codex audio, or an approved plan that includes audio generation in T3 Code. |
 
 ## Universal Standards
